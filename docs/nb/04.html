@@ -35,7 +35,7 @@ then answer business questions with analytical SQL and OLAP operations (roll-up,
 The warehouse is built in <strong>SQLite</strong>, which is included with Python.</p></div>
 <div class="cell md"><p>ــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــــ</p></div>
 <div class="cell md"><h3 id="s-1-dimensional-model-design">1. Dimensional model (design)</h3>
-<p><strong>Grain:</strong> one row in the fact table = one booking (86,637 rows).</p>
+<p><strong>Grain:</strong> one row in the fact table = one booking (86,620 rows).</p>
 <table>
 <thead>
 <tr>
@@ -84,33 +84,38 @@ The warehouse is built in <strong>SQLite</strong>, which is included with Python
 </table>
 <p>Dimensions use <strong>surrogate keys</strong> (1, 2, 3, …); <code>Dim_Date</code> uses the date itself as an integer key.</p></div>
 <div class="cell md"><h3 id="s-2-setup">2. Setup</h3>
-<p>Load the cleaned dataset and create an empty SQLite database file in <code>warehouse/</code>.</p></div>
-<div class="cell code"><div class="in"><span class="prompt">In [36]</span><pre class="src"><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<p>Load the cleaned dataset, remove the 17 outlier bookings found in notebook 03 (so the warehouse has the same 86,620 bookings as the models), and create an empty SQLite database file in <code>warehouse/</code>.</p></div>
+<div class="cell code"><div class="in"><span class="prompt">In [1]</span><pre class="src"><span class="kn">import</span> <span class="nn">sqlite3</span>
+<span class="kn">from</span> <span class="nn">pathlib</span> <span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span> <span class="nn">pandas</span> <span class="k">as</span> <span class="nn">pd</span>
 
-<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">"../data/processed/hotel_bookings_clean.csv"</span><span class="p">,</span> <span class="n">parse_dates</span><span class="o">=</span><span class="p">[</span><span class="s2">"arrival_date"</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"Cleaned data:"</span><span class="p">,</span> <span class="n">df</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">&quot;../data/processed/hotel_bookings_clean.csv&quot;</span><span class="p">,</span> <span class="n">parse_dates</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;arrival_date&quot;</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Cleaned data:&quot;</span><span class="p">,</span> <span class="n">df</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 
-<span class="n">db_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"../warehouse/hotel_dw.sqlite"</span><span class="p">)</span>
+<span class="c1"># remove the 17 outlier bookings (more than 5 guests) found in notebook 03</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">&quot;total_guests&quot;</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;After removing the 17 outliers:&quot;</span><span class="p">,</span> <span class="n">df</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+<span class="n">db_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;../warehouse/hotel_dw.sqlite&quot;</span><span class="p">)</span>
 <span class="n">db_path</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">con</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">db_path</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"Database created:"</span><span class="p">,</span> <span class="n">db_path</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Database created:&quot;</span><span class="p">,</span> <span class="n">db_path</span><span class="p">)</span>
 </pre></div><div class="out"><pre class="o-text">Cleaned data: (86637, 41)
+After removing the 17 outliers: (86620, 41)
 Database created: ../warehouse/hotel_dw.sqlite
 </pre></div></div>
 <div class="cell md"><h3 id="s-3-etl-extract-staging-table">3. ETL – Extract: staging table</h3>
 <p>The cleaned bookings are copied into the database as a staging table, <code>Bookings_Source</code>.
 All warehouse tables are then built from it with SQL, as in the course lab.</p></div>
-<div class="cell code"><div class="in"><span class="prompt">In [37]</span><pre class="src"><span class="n">df</span><span class="o">.</span><span class="n">to_sql</span><span class="p">(</span><span class="s2">"Bookings_Source"</span><span class="p">,</span> <span class="n">con</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"SELECT COUNT(*) AS rows FROM Bookings_Source"</span><span class="p">,</span> <span class="n">con</span><span class="p">))</span>
+<div class="cell code"><div class="in"><span class="prompt">In [2]</span><pre class="src"><span class="n">df</span><span class="o">.</span><span class="n">to_sql</span><span class="p">(</span><span class="s2">&quot;Bookings_Source&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;SELECT COUNT(*) AS rows FROM Bookings_Source&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">))</span>
 </pre></div><div class="out"><pre class="o-text">    rows
-0  86637
+0  86620
 </pre></div></div>
 <div class="cell md"><h3 id="s-4-etl-transform-amp-load-dimension-tables">4. ETL – Transform &amp; Load: dimension tables</h3>
 <p>Each dimension stores the <strong>distinct</strong> combinations of its attributes, and each row gets a surrogate key.
 <code>INTEGER PRIMARY KEY</code> in SQLite numbers the rows automatically (1, 2, 3, …), like <code>IDENTITY</code> in SQL Server.</p></div>
-<div class="cell code"><div class="in"><span class="prompt">In [38]</span><pre class="src"><span class="n">dimensions_sql</span> <span class="o">=</span> <span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [3]</span><pre class="src"><span class="n">dimensions_sql</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">CREATE TABLE Dim_Date (</span>
 <span class="s2">    date_key      INTEGER PRIMARY KEY,</span>
 <span class="s2">    full_date     TEXT,</span>
@@ -126,7 +131,7 @@ All warehouse tables are then built from it with SQL, as in the course lab.</p><
 <span class="s2">);</span>
 <span class="s2">INSERT INTO Dim_Date</span>
 <span class="s2">SELECT DISTINCT</span>
-<span class="s2">    CAST(strftime('%Y%m</span><span class="si">%d</span><span class="s2">', arrival_date) AS INTEGER),</span>
+<span class="s2">    CAST(strftime(&#39;%Y%m</span><span class="si">%d</span><span class="s2">&#39;, arrival_date) AS INTEGER),</span>
 <span class="s2">    date(arrival_date),</span>
 <span class="s2">    arrival_date_year,</span>
 <span class="s2">    (arrival_month_num - 1) / 3 + 1,</span>
@@ -134,12 +139,12 @@ All warehouse tables are then built from it with SQL, as in the course lab.</p><
 <span class="s2">    arrival_date_month,</span>
 <span class="s2">    arrival_date_week_number,</span>
 <span class="s2">    arrival_date_day_of_month,</span>
-<span class="s2">    CASE strftime('%w', arrival_date)</span>
-<span class="s2">        WHEN '0' THEN 'Sunday'    WHEN '1' THEN 'Monday'  WHEN '2' THEN 'Tuesday'</span>
-<span class="s2">        WHEN '3' THEN 'Wednesday' WHEN '4' THEN 'Thursday' WHEN '5' THEN 'Friday'</span>
-<span class="s2">        ELSE 'Saturday' END,</span>
+<span class="s2">    CASE strftime(&#39;%w&#39;, arrival_date)</span>
+<span class="s2">        WHEN &#39;0&#39; THEN &#39;Sunday&#39;    WHEN &#39;1&#39; THEN &#39;Monday&#39;  WHEN &#39;2&#39; THEN &#39;Tuesday&#39;</span>
+<span class="s2">        WHEN &#39;3&#39; THEN &#39;Wednesday&#39; WHEN &#39;4&#39; THEN &#39;Thursday&#39; WHEN &#39;5&#39; THEN &#39;Friday&#39;</span>
+<span class="s2">        ELSE &#39;Saturday&#39; END,</span>
 <span class="s2">    season,</span>
-<span class="s2">    CASE WHEN strftime('%w', arrival_date) IN ('0', '6') THEN 1 ELSE 0 END</span>
+<span class="s2">    CASE WHEN strftime(&#39;%w&#39;, arrival_date) IN (&#39;0&#39;, &#39;6&#39;) THEN 1 ELSE 0 END</span>
 <span class="s2">FROM Bookings_Source</span>
 <span class="s2">ORDER BY 1;</span>
 
@@ -186,16 +191,16 @@ All warehouse tables are then built from it with SQL, as in the course lab.</p><
 <span class="s2">INSERT INTO Dim_Policy (deposit_type, meal)</span>
 <span class="s2">SELECT DISTINCT deposit_type, meal FROM Bookings_Source</span>
 <span class="s2">ORDER BY deposit_type, meal;</span>
-<span class="s2">"""</span>
+<span class="s2">&quot;&quot;&quot;</span>
 
 <span class="n">con</span><span class="o">.</span><span class="n">executescript</span><span class="p">(</span><span class="n">dimensions_sql</span><span class="p">)</span>
 <span class="n">con</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
 </pre></div></div>
-<div class="cell code"><div class="in"><span class="prompt">In [39]</span><pre class="src"><span class="k">for</span> <span class="n">table</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"Dim_Date"</span><span class="p">,</span> <span class="s2">"Dim_Hotel"</span><span class="p">,</span> <span class="s2">"Dim_Customer"</span><span class="p">,</span> <span class="s2">"Dim_Channel"</span><span class="p">,</span> <span class="s2">"Dim_Room"</span><span class="p">,</span> <span class="s2">"Dim_Policy"</span><span class="p">]:</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT COUNT(*) AS n FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">"n"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">table</span><span class="si">:</span><span class="s2">&lt;14</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;4</span><span class="si">}</span><span class="s2"> rows"</span><span class="p">)</span>
+<div class="cell code"><div class="in"><span class="prompt">In [4]</span><pre class="src"><span class="k">for</span> <span class="n">table</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;Dim_Date&quot;</span><span class="p">,</span> <span class="s2">&quot;Dim_Hotel&quot;</span><span class="p">,</span> <span class="s2">&quot;Dim_Customer&quot;</span><span class="p">,</span> <span class="s2">&quot;Dim_Channel&quot;</span><span class="p">,</span> <span class="s2">&quot;Dim_Room&quot;</span><span class="p">,</span> <span class="s2">&quot;Dim_Policy&quot;</span><span class="p">]:</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SELECT COUNT(*) AS n FROM </span><span class="si">{</span><span class="n">table</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">&quot;n&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">table</span><span class="si">:</span><span class="s2">&lt;14</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;4</span><span class="si">}</span><span class="s2"> rows&quot;</span><span class="p">)</span>
 
-<span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"SELECT * FROM Dim_Date LIMIT 5"</span><span class="p">,</span> <span class="n">con</span><span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;SELECT * FROM Dim_Date LIMIT 5&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)</span>
 </pre></div><div class="out"><pre class="o-text">Dim_Date        793 rows
 Dim_Hotel         2 rows
 Dim_Customer    442 rows
@@ -303,7 +308,7 @@ like <code>Sales_Amount = Quantity × Unit_Price</code> in the lab:</p>
 <li><code>booked_revenue = adr × total_nights</code></li>
 <li><code>realized_revenue = booked_revenue</code> if the booking was not canceled, otherwise 0</li>
 </ul></div>
-<div class="cell code"><div class="in"><span class="prompt">In [40]</span><pre class="src"><span class="n">fact_sql</span> <span class="o">=</span> <span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [5]</span><pre class="src"><span class="n">fact_sql</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">CREATE TABLE Fact_Booking (</span>
 <span class="s2">    booking_key               INTEGER PRIMARY KEY,</span>
 <span class="s2">    date_key                  INTEGER NOT NULL REFERENCES Dim_Date(date_key),</span>
@@ -331,7 +336,7 @@ like <code>Sales_Amount = Quantity × Unit_Price</code> in the lab:</p>
 <span class="s2">    booked_revenue, realized_revenue, is_canceled, booking_changes, total_of_special_requests</span>
 <span class="s2">)</span>
 <span class="s2">SELECT</span>
-<span class="s2">    CAST(strftime('%Y%m</span><span class="si">%d</span><span class="s2">', s.arrival_date) AS INTEGER),</span>
+<span class="s2">    CAST(strftime(&#39;%Y%m</span><span class="si">%d</span><span class="s2">&#39;, s.arrival_date) AS INTEGER),</span>
 <span class="s2">    h.hotel_key, cu.customer_key, ch.channel_key, r.room_key, p.policy_key,</span>
 <span class="s2">    s.lead_time, s.total_nights, s.adults, s.children, s.babies, s.adr,</span>
 <span class="s2">    s.adr * s.total_nights,</span>
@@ -348,11 +353,11 @@ like <code>Sales_Amount = Quantity × Unit_Price</code> in the lab:</p>
 <span class="s2">                    AND r.assigned_room_type = s.assigned_room_type</span>
 <span class="s2">JOIN Dim_Policy   p  ON p.deposit_type = s.deposit_type</span>
 <span class="s2">                    AND p.meal = s.meal;</span>
-<span class="s2">"""</span>
+<span class="s2">&quot;&quot;&quot;</span>
 
 <span class="n">con</span><span class="o">.</span><span class="n">executescript</span><span class="p">(</span><span class="n">fact_sql</span><span class="p">)</span>
 <span class="n">con</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
-<span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"SELECT * FROM Fact_Booking LIMIT 5"</span><span class="p">,</span> <span class="n">con</span><span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;SELECT * FROM Fact_Booking LIMIT 5&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -495,41 +500,41 @@ like <code>Sales_Amount = Quantity × Unit_Price</code> in the lab:</p>
 <li>Its total revenue equals the source total.</li>
 <li>Every foreign key points to an existing dimension row (no orphan keys).</li>
 </ol></div>
-<div class="cell code"><div class="in"><span class="prompt">In [41]</span><pre class="src"><span class="n">source_rows</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"SELECT COUNT(*) AS n FROM Bookings_Source"</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">"n"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-<span class="n">fact_rows</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"SELECT COUNT(*) AS n FROM Fact_Booking"</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">"n"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<div class="cell code"><div class="in"><span class="prompt">In [6]</span><pre class="src"><span class="n">source_rows</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;SELECT COUNT(*) AS n FROM Bookings_Source&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">&quot;n&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="n">fact_rows</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;SELECT COUNT(*) AS n FROM Fact_Booking&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">&quot;n&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
 
-<span class="n">source_rev</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"SELECT SUM(booked_revenue) AS r FROM Bookings_Source"</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">"r"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-<span class="n">fact_rev</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"SELECT SUM(booked_revenue) AS r FROM Fact_Booking"</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">"r"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="n">source_rev</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;SELECT SUM(booked_revenue) AS r FROM Bookings_Source&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">&quot;r&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="n">fact_rev</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;SELECT SUM(booked_revenue) AS r FROM Fact_Booking&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">&quot;r&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
 
-<span class="n">orphans</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">"""</span>
+<span class="n">orphans</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">    SELECT COUNT(*) AS n</span>
 <span class="s2">    FROM Fact_Booking f</span>
 <span class="s2">    LEFT JOIN Dim_Date d ON f.date_key = d.date_key</span>
 <span class="s2">    WHERE d.date_key IS NULL</span>
-<span class="s2">"""</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">"n"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">,</span> <span class="n">con</span><span class="p">)[</span><span class="s2">&quot;n&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Rows:    source </span><span class="si">{</span><span class="n">source_rows</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> | fact </span><span class="si">{</span><span class="n">fact_rows</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Revenue: source €</span><span class="si">{</span><span class="n">source_rev</span><span class="si">:</span><span class="s2">,.2f</span><span class="si">}</span><span class="s2"> | fact €</span><span class="si">{</span><span class="n">fact_rev</span><span class="si">:</span><span class="s2">,.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Orphan date keys: </span><span class="si">{</span><span class="n">orphans</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Rows:    source </span><span class="si">{</span><span class="n">source_rows</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> | fact </span><span class="si">{</span><span class="n">fact_rows</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Revenue: source €</span><span class="si">{</span><span class="n">source_rev</span><span class="si">:</span><span class="s2">,.2f</span><span class="si">}</span><span class="s2"> | fact €</span><span class="si">{</span><span class="n">fact_rev</span><span class="si">:</span><span class="s2">,.2f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Orphan date keys: </span><span class="si">{</span><span class="n">orphans</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 
-<span class="k">assert</span> <span class="n">source_rows</span> <span class="o">==</span> <span class="n">fact_rows</span><span class="p">,</span> <span class="s2">"Rows were lost in the JOINs"</span>
-<span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">source_rev</span> <span class="o">-</span> <span class="n">fact_rev</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"Revenue does not match"</span>
-<span class="k">assert</span> <span class="n">orphans</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"Some date keys have no matching row in Dim_Date"</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">All ETL checks passed ✓"</span><span class="p">)</span>
-</pre></div><div class="out"><pre class="o-text">Rows:    source 86,637 | fact 86,637
-Revenue: source €34,446,254.93 | fact €34,446,254.93
+<span class="k">assert</span> <span class="n">source_rows</span> <span class="o">==</span> <span class="n">fact_rows</span><span class="p">,</span> <span class="s2">&quot;Rows were lost in the JOINs&quot;</span>
+<span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">source_rev</span> <span class="o">-</span> <span class="n">fact_rev</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;Revenue does not match&quot;</span>
+<span class="k">assert</span> <span class="n">orphans</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Some date keys have no matching row in Dim_Date&quot;</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">All ETL checks passed ✓&quot;</span><span class="p">)</span>
+</pre></div><div class="out"><pre class="o-text">Rows:    source 86,620 | fact 86,620
+Revenue: source €34,443,936.79 | fact €34,443,936.79
 Orphan date keys: 0
 
 All ETL checks passed ✓
 </pre></div></div>
 <div class="cell md"><h3 id="s-7-analytical-sql">7. Analytical SQL</h3>
 <p>Business questions answered by joining the fact table with its dimensions.</p></div>
-<div class="cell code"><div class="in"><span class="prompt">In [42]</span><pre class="src"><span class="k">def</span><span class="w"> </span><span class="nf">q</span><span class="p">(</span><span class="n">sql</span><span class="p">):</span>
+<div class="cell code"><div class="in"><span class="prompt">In [7]</span><pre class="src"><span class="k">def</span> <span class="nf">q</span><span class="p">(</span><span class="n">sql</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_sql</span><span class="p">(</span><span class="n">sql</span><span class="p">,</span> <span class="n">con</span><span class="p">)</span>
 </pre></div></div>
 <div class="cell md"><h4 id="s-q1-overall-totals">Q1. Overall totals</h4>
 <p>How many bookings were canceled, and how much booked revenue was lost?</p></div>
-<div class="cell code"><div class="in"><span class="prompt">In [43]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [8]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT COUNT(*)                                        AS bookings,</span>
 <span class="s2">       SUM(is_canceled)                                AS canceled,</span>
 <span class="s2">       ROUND(AVG(is_canceled) * 100, 1)                AS cancel_rate_pct,</span>
@@ -537,7 +542,7 @@ All ETL checks passed ✓
 <span class="s2">       ROUND(SUM(realized_revenue))                    AS realized_revenue,</span>
 <span class="s2">       ROUND(SUM(booked_revenue) - SUM(realized_revenue)) AS lost_revenue</span>
 <span class="s2">FROM Fact_Booking</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -555,18 +560,18 @@ All ETL checks passed ✓
   <tbody>
     <tr>
       <th>0</th>
-      <td>86637</td>
-      <td>23985</td>
+      <td>86620</td>
+      <td>23970</td>
       <td>27.7</td>
-      <td>34446255.0</td>
-      <td>22967612.0</td>
-      <td>11478643.0</td>
+      <td>34443937.0</td>
+      <td>22967158.0</td>
+      <td>11476779.0</td>
     </tr>
   </tbody>
 </table>
 </div></div></div></div>
 <div class="cell md"><h4 id="s-q2-performance-by-hotel">Q2. Performance by hotel</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [44]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [9]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT h.hotel_name,</span>
 <span class="s2">       COUNT(*)                                             AS bookings,</span>
 <span class="s2">       ROUND(AVG(f.is_canceled) * 100, 1)                   AS cancel_rate_pct,</span>
@@ -576,7 +581,7 @@ All ETL checks passed ✓
 <span class="s2">FROM Fact_Booking f</span>
 <span class="s2">JOIN Dim_Hotel h ON f.hotel_key = h.hotel_key</span>
 <span class="s2">GROUP BY h.hotel_name</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -595,26 +600,26 @@ All ETL checks passed ✓
     <tr>
       <th>0</th>
       <td>City Hotel</td>
-      <td>53042</td>
+      <td>53040</td>
       <td>30.2</td>
-      <td>18759633.0</td>
-      <td>12150578.0</td>
+      <td>18759179.0</td>
+      <td>12150124.0</td>
       <td>6609056.0</td>
     </tr>
     <tr>
       <th>1</th>
       <td>Resort Hotel</td>
-      <td>33595</td>
+      <td>33580</td>
       <td>23.7</td>
-      <td>15686622.0</td>
+      <td>15684757.0</td>
       <td>10817034.0</td>
-      <td>4869587.0</td>
+      <td>4867723.0</td>
     </tr>
   </tbody>
 </table>
 </div></div></div></div>
 <div class="cell md"><h4 id="s-q3-where-is-revenue-lost-by-market-segment">Q3. Where is revenue lost? (by market segment)</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [45]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [10]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT c.market_segment,</span>
 <span class="s2">       COUNT(*)                                         AS bookings,</span>
 <span class="s2">       ROUND(AVG(f.is_canceled) * 100, 1)               AS cancel_rate_pct,</span>
@@ -625,7 +630,7 @@ All ETL checks passed ✓
 <span class="s2">JOIN Dim_Channel c ON f.channel_key = c.channel_key</span>
 <span class="s2">GROUP BY c.market_segment</span>
 <span class="s2">ORDER BY lost_revenue DESC</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -643,7 +648,7 @@ All ETL checks passed ✓
     <tr>
       <th>0</th>
       <td>Online TA</td>
-      <td>51285</td>
+      <td>51284</td>
       <td>35.5</td>
       <td>9292902.0</td>
       <td>81.0</td>
@@ -651,17 +656,17 @@ All ETL checks passed ✓
     <tr>
       <th>1</th>
       <td>Direct</td>
-      <td>11652</td>
-      <td>14.9</td>
+      <td>11643</td>
+      <td>14.8</td>
       <td>929714.0</td>
       <td>8.1</td>
     </tr>
     <tr>
       <th>2</th>
       <td>Offline TA/TO</td>
-      <td>13748</td>
+      <td>13742</td>
       <td>14.9</td>
-      <td>815609.0</td>
+      <td>813745.0</td>
       <td>7.1</td>
     </tr>
     <tr>
@@ -670,12 +675,12 @@ All ETL checks passed ✓
       <td>4891</td>
       <td>27.2</td>
       <td>315620.0</td>
-      <td>2.7</td>
+      <td>2.8</td>
     </tr>
     <tr>
       <th>4</th>
       <td>Corporate</td>
-      <td>4155</td>
+      <td>4154</td>
       <td>12.2</td>
       <td>110415.0</td>
       <td>1.0</td>
@@ -711,7 +716,7 @@ All ETL checks passed ✓
 <p>The fact table and its dimensions form a cube (Date × Hotel × Customer × Channel × Room × Policy).
 Each operation looks at the cube from a different level or angle.</p>
 <h4 id="s-roll-up-realized-revenue-from-quarter-up-to-year">Roll-up: realized revenue from quarter up to year</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [46]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [11]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT d.year,</span>
 <span class="s2">       COUNT(*)                           AS bookings,</span>
 <span class="s2">       ROUND(AVG(f.is_canceled) * 100, 1) AS cancel_rate_pct,</span>
@@ -720,7 +725,7 @@ Each operation looks at the cube from a different level or angle.</p>
 <span class="s2">JOIN Dim_Date d ON f.date_key = d.date_key</span>
 <span class="s2">GROUP BY d.year</span>
 <span class="s2">ORDER BY d.year</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -737,16 +742,16 @@ Each operation looks at the cube from a different level or angle.</p>
     <tr>
       <th>0</th>
       <td>2015</td>
-      <td>13142</td>
-      <td>20.6</td>
-      <td>3763871.0</td>
+      <td>13126</td>
+      <td>20.5</td>
+      <td>3763586.0</td>
     </tr>
     <tr>
       <th>1</th>
       <td>2016</td>
-      <td>41966</td>
+      <td>41965</td>
       <td>26.6</td>
-      <td>10381359.0</td>
+      <td>10381190.0</td>
     </tr>
     <tr>
       <th>2</th>
@@ -759,7 +764,7 @@ Each operation looks at the cube from a different level or angle.</p>
 </table>
 </div></div></div></div>
 <div class="cell md"><h4 id="s-drill-down-from-year-down-to-quarter">Drill-down: from year down to quarter</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [47]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [12]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT d.year, d.quarter,</span>
 <span class="s2">       COUNT(*)                       AS bookings,</span>
 <span class="s2">       ROUND(SUM(f.realized_revenue)) AS realized_revenue</span>
@@ -767,7 +772,7 @@ Each operation looks at the cube from a different level or angle.</p>
 <span class="s2">JOIN Dim_Date d ON f.date_key = d.date_key</span>
 <span class="s2">GROUP BY d.year, d.quarter</span>
 <span class="s2">ORDER BY d.year, d.quarter</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -785,22 +790,22 @@ Each operation looks at the cube from a different level or angle.</p>
       <th>0</th>
       <td>2015</td>
       <td>3</td>
-      <td>6903</td>
+      <td>6894</td>
       <td>2579783.0</td>
     </tr>
     <tr>
       <th>1</th>
       <td>2015</td>
       <td>4</td>
-      <td>6239</td>
-      <td>1184088.0</td>
+      <td>6232</td>
+      <td>1183803.0</td>
     </tr>
     <tr>
       <th>2</th>
       <td>2016</td>
       <td>1</td>
-      <td>8386</td>
-      <td>1363178.0</td>
+      <td>8385</td>
+      <td>1363009.0</td>
     </tr>
     <tr>
       <th>3</th>
@@ -848,7 +853,7 @@ Each operation looks at the cube from a different level or angle.</p>
 </table>
 </div></div></div></div>
 <div class="cell md"><h4 id="s-slice-hotel-resort-hotel-by-season">Slice: Hotel = Resort Hotel, by season</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [48]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [13]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT d.season,</span>
 <span class="s2">       COUNT(*)                           AS bookings,</span>
 <span class="s2">       ROUND(AVG(f.is_canceled) * 100, 1) AS cancel_rate_pct,</span>
@@ -857,10 +862,10 @@ Each operation looks at the cube from a different level or angle.</p>
 <span class="s2">FROM Fact_Booking f</span>
 <span class="s2">JOIN Dim_Date d  ON f.date_key = d.date_key</span>
 <span class="s2">JOIN Dim_Hotel h ON f.hotel_key = h.hotel_key</span>
-<span class="s2">WHERE h.hotel_name = 'Resort Hotel'</span>
+<span class="s2">WHERE h.hotel_name = &#39;Resort Hotel&#39;</span>
 <span class="s2">GROUP BY d.season</span>
-<span class="s2">ORDER BY CASE d.season WHEN 'Winter' THEN 1 WHEN 'Spring' THEN 2 WHEN 'Summer' THEN 3 ELSE 4 END</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">ORDER BY CASE d.season WHEN &#39;Winter&#39; THEN 1 WHEN &#39;Spring&#39; THEN 2 WHEN &#39;Summer&#39; THEN 3 ELSE 4 END</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -894,7 +899,7 @@ Each operation looks at the cube from a different level or angle.</p>
     <tr>
       <th>2</th>
       <td>Summer</td>
-      <td>11642</td>
+      <td>11641</td>
       <td>31.3</td>
       <td>159.66</td>
       <td>6276023.0</td>
@@ -902,16 +907,16 @@ Each operation looks at the cube from a different level or angle.</p>
     <tr>
       <th>3</th>
       <td>Autumn</td>
-      <td>7146</td>
-      <td>19.5</td>
-      <td>72.91</td>
+      <td>7132</td>
+      <td>19.4</td>
+      <td>73.05</td>
       <td>1760337.0</td>
     </tr>
   </tbody>
 </table>
 </div></div></div></div>
 <div class="cell md"><h4 id="s-dice-city-hotel-online-ta-summer-by-customer-type">Dice: City Hotel × Online TA × Summer, by customer type</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [49]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [14]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT cu.customer_type,</span>
 <span class="s2">       COUNT(*)                           AS bookings,</span>
 <span class="s2">       ROUND(AVG(f.is_canceled) * 100, 1) AS cancel_rate_pct,</span>
@@ -921,12 +926,12 @@ Each operation looks at the cube from a different level or angle.</p>
 <span class="s2">JOIN Dim_Hotel h     ON f.hotel_key = h.hotel_key</span>
 <span class="s2">JOIN Dim_Channel c   ON f.channel_key = c.channel_key</span>
 <span class="s2">JOIN Dim_Customer cu ON f.customer_key = cu.customer_key</span>
-<span class="s2">WHERE h.hotel_name = 'City Hotel'</span>
-<span class="s2">  AND c.market_segment = 'Online TA'</span>
-<span class="s2">  AND d.season = 'Summer'</span>
+<span class="s2">WHERE h.hotel_name = &#39;City Hotel&#39;</span>
+<span class="s2">  AND c.market_segment = &#39;Online TA&#39;</span>
+<span class="s2">  AND d.season = &#39;Summer&#39;</span>
 <span class="s2">GROUP BY cu.customer_type</span>
 <span class="s2">ORDER BY bookings DESC</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -972,10 +977,10 @@ Each operation looks at the cube from a different level or angle.</p>
 </table>
 </div></div></div></div>
 <div class="cell md"><h4 id="s-pivot-cancellation-rate-of-each-market-segment-city-vs-resort">Pivot: cancellation rate (%) of each market segment, City vs Resort</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [50]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [15]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT c.market_segment,</span>
-<span class="s2">       ROUND(AVG(CASE WHEN h.hotel_name = 'City Hotel'   THEN f.is_canceled END) * 100, 1) AS city_hotel,</span>
-<span class="s2">       ROUND(AVG(CASE WHEN h.hotel_name = 'Resort Hotel' THEN f.is_canceled END) * 100, 1) AS resort_hotel,</span>
+<span class="s2">       ROUND(AVG(CASE WHEN h.hotel_name = &#39;City Hotel&#39;   THEN f.is_canceled END) * 100, 1) AS city_hotel,</span>
+<span class="s2">       ROUND(AVG(CASE WHEN h.hotel_name = &#39;Resort Hotel&#39; THEN f.is_canceled END) * 100, 1) AS resort_hotel,</span>
 <span class="s2">       COUNT(*) AS bookings</span>
 <span class="s2">FROM Fact_Booking f</span>
 <span class="s2">JOIN Dim_Hotel h   ON f.hotel_key = h.hotel_key</span>
@@ -983,7 +988,7 @@ Each operation looks at the cube from a different level or angle.</p>
 <span class="s2">GROUP BY c.market_segment</span>
 <span class="s2">HAVING COUNT(*) &gt; 100</span>
 <span class="s2">ORDER BY bookings DESC</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -1002,21 +1007,21 @@ Each operation looks at the cube from a different level or angle.</p>
       <td>Online TA</td>
       <td>36.2</td>
       <td>34.2</td>
-      <td>51285</td>
+      <td>51284</td>
     </tr>
     <tr>
       <th>1</th>
       <td>Offline TA/TO</td>
       <td>17.5</td>
-      <td>12.2</td>
-      <td>13748</td>
+      <td>12.1</td>
+      <td>13742</td>
     </tr>
     <tr>
       <th>2</th>
       <td>Direct</td>
       <td>16.6</td>
-      <td>13.4</td>
-      <td>11652</td>
+      <td>13.2</td>
+      <td>11643</td>
     </tr>
     <tr>
       <th>3</th>
@@ -1030,7 +1035,7 @@ Each operation looks at the cube from a different level or angle.</p>
       <td>Corporate</td>
       <td>11.9</td>
       <td>12.6</td>
-      <td>4155</td>
+      <td>4154</td>
     </tr>
     <tr>
       <th>5</th>
@@ -1050,7 +1055,7 @@ Each operation looks at the cube from a different level or angle.</p>
 </table>
 </div></div></div></div>
 <div class="cell md"><h4 id="s-ranking-top-10-guest-countries-by-realized-revenue">Ranking: top 10 guest countries by realized revenue</h4></div>
-<div class="cell code"><div class="in"><span class="prompt">In [51]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">"""</span>
+<div class="cell code"><div class="in"><span class="prompt">In [16]</span><pre class="src"><span class="n">q</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;</span>
 <span class="s2">SELECT RANK() OVER (ORDER BY SUM(f.realized_revenue) DESC) AS revenue_rank,</span>
 <span class="s2">       cu.country,</span>
 <span class="s2">       COUNT(*)                           AS bookings,</span>
@@ -1061,7 +1066,7 @@ Each operation looks at the cube from a different level or angle.</p>
 <span class="s2">GROUP BY cu.country</span>
 <span class="s2">ORDER BY realized_revenue DESC</span>
 <span class="s2">LIMIT 10</span>
-<span class="s2">"""</span><span class="p">)</span>
+<span class="s2">&quot;&quot;&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><div class="o-html"><div>
 
 <table class="dataframe">
@@ -1080,16 +1085,16 @@ Each operation looks at the cube from a different level or angle.</p>
       <th>0</th>
       <td>1</td>
       <td>PRT</td>
-      <td>26863</td>
-      <td>4849333.0</td>
-      <td>36.4</td>
+      <td>26847</td>
+      <td>4849164.0</td>
+      <td>36.3</td>
     </tr>
     <tr>
       <th>1</th>
       <td>2</td>
       <td>GBR</td>
-      <td>10400</td>
-      <td>3724897.0</td>
+      <td>10399</td>
+      <td>3724612.0</td>
       <td>19.1</td>
     </tr>
     <tr>
@@ -1161,24 +1166,24 @@ Each operation looks at the cube from a different level or angle.</p>
 </div></div></div></div>
 <div class="cell md"><h3 id="s-9-finish-the-warehouse">9. Finish the warehouse</h3>
 <p>The staging table was only needed during ETL, so it is removed. The final warehouse contains the star schema only.</p></div>
-<div class="cell code"><div class="in"><span class="prompt">In [52]</span><pre class="src"><span class="n">con</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"DROP TABLE Bookings_Source"</span><span class="p">)</span>
+<div class="cell code"><div class="in"><span class="prompt">In [17]</span><pre class="src"><span class="n">con</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;DROP TABLE Bookings_Source&quot;</span><span class="p">)</span>
 <span class="n">con</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
-<span class="n">con</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"VACUUM"</span><span class="p">)</span>
+<span class="n">con</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;VACUUM&quot;</span><span class="p">)</span>
 
-<span class="n">tables</span> <span class="o">=</span> <span class="n">q</span><span class="p">(</span><span class="s2">"SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">tables</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]:</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="n">q</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT COUNT(*) AS n FROM </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)[</span><span class="s2">"n"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;14</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;6,</span><span class="si">}</span><span class="s2"> rows"</span><span class="p">)</span>
+<span class="n">tables</span> <span class="o">=</span> <span class="n">q</span><span class="p">(</span><span class="s2">&quot;SELECT name FROM sqlite_master WHERE type = &#39;table&#39; ORDER BY name&quot;</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">tables</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]:</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">q</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SELECT COUNT(*) AS n FROM </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)[</span><span class="s2">&quot;n&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;14</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;6,</span><span class="si">}</span><span class="s2"> rows&quot;</span><span class="p">)</span>
 
 <span class="n">con</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Warehouse saved: </span><span class="si">{</span><span class="n">db_path</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">db_path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e6</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> MB)"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Warehouse saved: </span><span class="si">{</span><span class="n">db_path</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">db_path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span> <span class="o">/</span> <span class="mf">1e6</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> MB)&quot;</span><span class="p">)</span>
 </pre></div><div class="out"><pre class="o-text">Dim_Channel        26 rows
 Dim_Customer      442 rows
 Dim_Date          793 rows
 Dim_Hotel           2 rows
 Dim_Policy         11 rows
 Dim_Room           73 rows
-Fact_Booking   86,637 rows
+Fact_Booking   86,620 rows
 
 Warehouse saved: ../warehouse/hotel_dw.sqlite (4.3 MB)
 </pre></div></div>
@@ -1196,7 +1201,7 @@ Warehouse saved: ../warehouse/hotel_dw.sqlite (4.3 MB)
 <tbody>
 <tr>
 <td><code>Fact_Booking</code></td>
-<td>86,637</td>
+<td>86,620</td>
 <td>one row per booking: 6 foreign keys + 11 measures</td>
 </tr>
 <tr>
@@ -1237,7 +1242,7 @@ Warehouse saved: ../warehouse/hotel_dw.sqlite (4.3 MB)
 <li>Cancellations cost the two hotels <strong>€11.5M, 33.3% of booked revenue</strong>.</li>
 <li>
 <p><strong>Online travel agencies account for 81% of the lost revenue</strong>: they are the largest channel (59% of bookings)
-  and cancel at 35.5%, more than twice the rate of direct bookings (14.9%).</p>
+  and cancel at 35.5%, more than twice the rate of direct bookings (14.8%).</p>
 </li>
 <li>
 <p>City Hotel cancels more than Resort Hotel (30.2% vs 23.7%).</p>
@@ -1252,7 +1257,7 @@ Warehouse saved: ../warehouse/hotel_dw.sqlite (4.3 MB)
 <li>Group bookings cancel almost twice as often at the City Hotel as at the Resort Hotel (33.9% vs 19.5%).</li>
 </ul>
 <p><strong>Caution:</strong> 2015 starts in July and 2017 ends in August, so yearly totals are not directly comparable.</p>
-<p><strong>Next step:</strong> <code>04_eda.ipynb</code> – visual exploration of the cleaned data.</p></div>
+<p><strong>Next step:</strong> <code>05_eda.ipynb</code> – visual exploration of the cleaned data.</p></div>
     <div class="pager"><a href="03.html"><small>← Previous notebook</small>03 · Outlier Analysis</a><a class="next" href="05.html"><small>Next notebook →</small>05 · Exploratory Data Analysis (EDA)</a></div>
   </main>
 </div>

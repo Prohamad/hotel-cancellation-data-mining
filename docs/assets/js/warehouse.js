@@ -181,8 +181,8 @@ function checks() {
      LEFT JOIN Dim_Policy p ON f.policy_key = p.policy_key
      WHERE h.hotel_key IS NULL OR c.customer_key IS NULL OR ch.channel_key IS NULL OR r.room_key IS NULL OR p.policy_key IS NULL`).rows[0][0];
   const items = [
-    [n === 86637, "Rows: source = fact", `${DW.fmt(86637)} = ${DW.fmt(n)}`],
-    [Math.abs(rev - 34446255) < 1, "Booked revenue matches", `€${DW.fmt(rev)}`],
+    [n === 86620, "Rows: source = fact", `${DW.fmt(86620)} = ${DW.fmt(n)}`],
+    [Math.abs(rev - 34443937) < 1, "Booked revenue matches", `€${DW.fmt(rev)}`],
     [orphans + missing === 0, "No orphan keys", `${orphans + missing} keys without a dimension row`],
   ];
   document.getElementById("checks").innerHTML = items.map(([ok, t, s]) =>

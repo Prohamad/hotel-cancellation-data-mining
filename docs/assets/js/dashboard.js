@@ -51,7 +51,7 @@ function kpis() {
   const [k] = Q(`SELECT COUNT(*) n, AVG(is_canceled) rate, SUM(booked_revenue) booked, SUM(booked_revenue - realized_revenue) lost,
                         AVG(adr) adr, AVG(lead_time) lead, AVG(total_nights) nights, SUM(is_canceled) canc FROM flat {W}`);
   const set = (id, v) => { const el = document.getElementById(id); el.textContent = v; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
-  set("k-n", DW.fmt(k.n)); document.getElementById("k-n2").textContent = `${(k.n / 86637 * 100).toFixed(1)}% of all`;
+  set("k-n", DW.fmt(k.n)); document.getElementById("k-n2").textContent = `${(k.n / 86620 * 100).toFixed(1)}% of all`;
   set("k-rate", k.rate == null ? "–" : (k.rate * 100).toFixed(1)); document.getElementById("k-rate").insertAdjacentHTML("beforeend", "<sup>%</sup>"); document.getElementById("k-rate2").textContent = `${DW.fmt(k.canc)} canceled`;
   set("k-booked", DW.eur(k.booked));
   set("k-lost", DW.eur(k.lost)); document.getElementById("k-lost2").textContent = k.booked ? `${(k.lost / k.booked * 100).toFixed(1)}% of booked` : "";
