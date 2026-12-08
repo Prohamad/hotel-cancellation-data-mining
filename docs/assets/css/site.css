@@ -206,7 +206,7 @@ section.block { padding: 84px 0; }
 .content p b, .content li b { color: var(--text); }
 .formula { font-family: var(--mono); background: var(--ink); color: var(--inktext); border-radius: 10px; padding: 14px 18px; font-size: .84rem; overflow-wrap: anywhere; }
 .callout { border-radius: var(--radius); padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--c2); color: var(--text); }
-.callout b { display: block; font-size: .7rem; font-family: var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c1); margin-bottom: 4px; }
+.callout > b:first-child { display: block; font-size: .7rem; font-family: var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--c1); margin-bottom: 4px; }
 .chart { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
 .figcap { font-size: .78rem; color: var(--muted); margin: 8px 4px 0; font-family: var(--mono); }
 table.t { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: .88rem; }
