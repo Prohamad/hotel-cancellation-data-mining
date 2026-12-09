@@ -2,7 +2,7 @@
 
 CIS 517 · Data Mining and Warehousing — course project.
 
-**Live website:** [https://prohamad.github.io/hotel-cancellation-data-mining/])
+**Live website:** [https://prohamad.github.io/hotel-cancellation-data-mining/]
 
 A hotel loses revenue when a booking is canceled and the room stays empty. This project asks whether a
 cancellation can be predicted **at booking time**, how room prices change over the year, and which kinds of
